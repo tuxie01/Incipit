@@ -12,7 +12,7 @@ checks whether the goal is reached, and hands the project to a lead agent.
 From then on the work runs on tickets. A ticket server decides who may do
 what: only the tester can close a ticket, and only with recorded evidence.
 
-Version 0.1.6.
+Version 0.1.7.
 
 ## Contents
 
@@ -219,14 +219,14 @@ Five roles are always present.
 | architect | documentation | creates, amends; proposes spec changes | no | no |
 | implementer | product source | moves its own tickets to `implemented` | no | yes |
 | tester | tests, check scripts, evidence | verdict, **close**; builds tester tickets | no | yes |
-| auditor | evidence | audit result | no | read-only git |
+| auditor | evidence | audit result | no | read-only commands |
 
 Two roles are optional. The grill session asks; `incipit role add <name>`
 switches one on later.
 
 | Role | Writes | Purpose |
 |---|---|---|
-| security | evidence | Reviews tickets marked `security_required` for security defects. Such a ticket cannot close without its PASS. Read-only git shell. |
+| security | evidence | Reviews tickets marked `security_required` for security defects. Such a ticket cannot close without its PASS. Read-only shell. |
 | researcher | `docs/research/` | Answers one precise question from the primary source and writes the answer down with its sources. Has web search. |
 
 The exact write paths of each role are in `.incipit/config.json` under
@@ -414,13 +414,28 @@ decides: approve the tool when asked, or add
 entry skips the prompt only. The guard still checks every call against the
 role.
 
-**Read-only git.** Auditor, security reviewer and researcher judge by
+**Reading is never refused.** A command without shell operators (no pipe,
+redirection, variable or chaining) is exactly one program with its
+arguments. If that program only reads, it cannot change anything, whatever
+path it names. The guard therefore lets every role with a shell run such a
+command anywhere, including `.incipit/` and `.claude/`: `cat`, `head`,
+`tail`, `grep`, `wc`, `ls`, `stat`, `diff`, `shasum`, `sha256sum`, `find`
+without its writing options, and the read-only git commands (`log`, `show`,
+`diff`, `ls-files`, `blame` and a few more, without writing options such as
+`--output`). This check is exact. Every file can also be read with the Read,
+Grep and Glob tools.
+
+**Read-only shell.** Auditor, security reviewer and researcher judge by
 reading, but "unchanged since" and "which commits belong to this ticket" can
-only be answered from git. Their shell therefore runs exactly one read-only
-git command per call (`log`, `show`, `diff`, `ls-files`, `blame` and a few
-more) and nothing else: no pipes, redirections, variables or chaining, no
-writing options such as `--output`, no `git -c`. This check is exact, because
-a command without shell operators is one program with its arguments.
+only be answered from git. Their shell runs exactly such read-only commands
+and nothing else.
+
+**Refusals.** A tool call the guard refuses changed nothing, and every
+refusal names the allowed way: the Read tool for files, `task_get` for
+tickets, `decision_list` for the decision log. A worker takes that way,
+mentions the refusal in its evidence and carries on; it stops only if no
+allowed way remains or if the refused action was meant to change something
+its role must not change.
 
 **git itself.** No role may change git configuration (`git config`,
 `git -c`) or write below `.git/`, because git configuration decides which
@@ -433,7 +448,8 @@ What is exact and what is not:
 - Writes through the Edit and Write tools are checked exactly. Paths are
   resolved including symlinks and compared without regard to letter case, so
   `.Incipit/Tasks` or a link into the tickets directory does not get through.
-- Shell commands are checked by matching the command text. That stops direct
+- Plain read-only commands are checked exactly, as above. Other shell
+  commands are checked by matching the command text. That stops direct
   references to protected paths and the use of the `incipit` CLI by a role.
   It does not stop a deliberately disguised command. Roles with a shell
   (implementer, tester) are therefore held by their briefs and by what the

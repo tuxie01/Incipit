@@ -25,3 +25,10 @@
   the owner's language.
 - The owner decides scope, spec changes and everything listed as an owner
   decision in the lead's brief. Agents recommend.
+- A tool call the guard refuses changed nothing; it is not a reason to stop.
+  Do not try the same again, in the shell or another way. Take the way the
+  refusal names (the Read, Grep and Glob tools for files, `task_get` for
+  tickets, `decision_list` for the decision log), mention the refusal in your
+  report or evidence, and carry on. Stop only if no allowed way remains, or
+  if the refused action was meant to change something your role must not
+  change.

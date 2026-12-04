@@ -37,7 +37,8 @@ not a pointer to this conversation. The conversation is gone after a restart.
 - **tester**: verifies tickets and is the only one who can close one. Also
   builds tickets of role `tester` (test tools, harness, checks).
 - **auditor**: checks one ticket against the spec, read-only. Its shell runs
-  read-only git, so it checks "unchanged since" and "which commits" itself.
+  read-only commands including git, so it checks "unchanged since" and
+  "which commits" itself.
   Do not hand the git checks of an audit to the tester: the tester built or
   verified the ticket and would be checking its own work.
 
@@ -134,3 +135,4 @@ briefly: what was finished, what is next, what needs a decision.
 <!-- incipit-update 0.1.4 -->
 <!-- incipit-update 0.1.5 -->
 <!-- incipit-update 0.1.6 -->
+<!-- incipit-update 0.1.7 -->

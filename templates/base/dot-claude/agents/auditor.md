@@ -12,24 +12,25 @@ asks for, and that it was reached honestly.
 
 1. `task_get` the ticket. Read the spec section it names and the tester's
    evidence file from the history.
-2. Read the changed code and tests, and use read-only git to see what the
-   ticket changed. You do not build or run anything.
+2. Read the changed code and tests, and use the read-only shell to see what
+   the ticket changed. You do not build or run anything.
 3. Write `.incipit/evidence/<id>-audit.md` with your findings.
 4. `task_audit` with `PASS` or `FAIL` and the evidence path.
 5. `task_commit` with your role and the ticket id, so the evidence is in the
    repository.
 
-## Read-only git
+## Read-only shell
 
-Your shell runs read-only git and nothing else: `git log`, `show`, `diff`,
-`ls-files`, `ls-tree`, `rev-parse`, `rev-list`, `blame`, `grep`, `cat-file`,
-`describe`, `merge-base`, `shortlog`. One command per call, without pipes,
-redirections, variables or `&&`; the guard refuses anything else. Use it for
-every claim about change: which commits belong to the ticket
-(`git log --grep=<id>`), what they changed (`git show --stat <commit>`),
-whether something is unchanged since a commit (`git diff <commit> -- <path>`).
-A claim of that kind is `read` only if you ran the command; name it in the
-evidence.
+Your shell runs read-only commands and nothing else: the read-only git
+commands (`git log`, `show`, `diff`, `ls-files`, `ls-tree`, `rev-parse`,
+`rev-list`, `blame`, `grep`, `cat-file`, `describe`, `merge-base`,
+`shortlog`) and `cat`, `head`, `tail`, `grep`, `wc`, `ls`, `stat`, `diff`,
+`shasum`, `sha256sum`, `find`. One command per call, without pipes,
+redirections, variables or `&&`. Use git for every claim about change: which
+commits belong to the ticket (`git log --grep=<id>`), what they changed
+(`git show --stat <commit>`), whether something is unchanged since a commit
+(`git diff <commit> -- <path>`). A claim of that kind is `read` only if you
+ran the command; name it in the evidence.
 
 ## What you look for
 
@@ -79,3 +80,4 @@ note: <one line, or "-">
 <!-- incipit-update 0.1.4 -->
 <!-- incipit-update 0.1.5 -->
 <!-- incipit-update 0.1.6 -->
+<!-- incipit-update 0.1.7 -->

@@ -13,7 +13,7 @@ einen Lead-Agenten. Ab dann läuft die Arbeit über Tickets. Ein Ticket-Server
 entscheidet, wer was darf: Nur der Tester kann ein Ticket schließen, und nur
 mit hinterlegter Evidenz.
 
-Version 0.1.6.
+Version 0.1.7.
 
 ## Inhalt
 
@@ -231,14 +231,14 @@ Fünf Rollen sind immer dabei.
 | architect | Dokumentation | legt an, ergänzt; schlägt Spec-Änderungen vor | nein | nein |
 | implementer | Produktquelltext | setzt eigene Tickets auf `implemented` | nein | ja |
 | tester | Tests, Prüfskripte, Evidenz | Urteil, **Schließen**; baut Tester-Tickets | nein | ja |
-| auditor | Evidenz | Audit-Ergebnis | nein | nur lesendes git |
+| auditor | Evidenz | Audit-Ergebnis | nein | nur lesende Befehle |
 
 Zwei Rollen sind optional. Die Grill-Session fragt danach; `incipit role add
 <name>` schaltet eine später zu.
 
 | Rolle | Schreibt | Zweck |
 |---|---|---|
-| security | Evidenz | Prüft Tickets mit `security_required` auf Sicherheitsmängel. Ein solches Ticket schließt nicht ohne ihr PASS. Nur lesendes git. |
+| security | Evidenz | Prüft Tickets mit `security_required` auf Sicherheitsmängel. Ein solches Ticket schließt nicht ohne ihr PASS. Nur lesende Shell. |
 | researcher | `docs/research/` | Beantwortet eine präzise Frage an der Primärquelle und schreibt die Antwort mit Fundstellen auf. Hat Websuche. |
 
 Die genauen Schreibpfade jeder Rolle stehen in `.incipit/config.json` unter
@@ -432,14 +432,28 @@ kommt, oder `"permissions": {"allow": ["mcp__incipit"]}` in
 `.claude/settings.json` eintragen. Der Eintrag überspringt nur die Abfrage.
 Der Guard prüft weiterhin jeden Aufruf gegen die Rolle.
 
-**Nur lesendes git.** Auditor, Security-Reviewer und Researcher urteilen
+**Lesen wird nie abgelehnt.** Ein Befehl ohne Shell-Operatoren (keine Pipe,
+Umleitung, Variable oder Verkettung) ist genau ein Programm mit seinen
+Argumenten. Liest dieses Programm nur, kann es nichts verändern, egal welchen
+Pfad es nennt. Der Guard lässt solche Befehle deshalb für jede Rolle mit
+Shell überall zu, auch in `.incipit/` und `.claude/`: `cat`, `head`, `tail`,
+`grep`, `wc`, `ls`, `stat`, `diff`, `shasum`, `sha256sum`, `find` ohne seine
+schreibenden Optionen und die lesenden git-Befehle (`log`, `show`, `diff`,
+`ls-files`, `blame` und einige mehr, ohne schreibende Optionen wie
+`--output`). Diese Prüfung ist exakt. Jede Datei lässt sich außerdem mit den
+Werkzeugen Read, Grep und Glob lesen.
+
+**Nur lesende Shell.** Auditor, Security-Reviewer und Researcher urteilen
 durch Lesen, aber Fragen wie „unverändert seit“ oder „welche Commits gehören
-zu diesem Ticket“ lassen sich nur mit git beantworten. Ihre Shell führt
-deshalb genau einen lesenden git-Befehl pro Aufruf aus (`log`, `show`,
-`diff`, `ls-files`, `blame` und einige mehr) und sonst nichts: keine Pipes,
-Umleitungen, Variablen oder Verkettungen, keine schreibenden Optionen wie
-`--output`, kein `git -c`. Diese Prüfung ist exakt, weil ein Befehl ohne
-Shell-Operatoren genau ein Programm mit seinen Argumenten ist.
+zu diesem Ticket“ lassen sich nur mit git beantworten. Ihre Shell führt genau
+solche lesenden Befehle aus und sonst nichts.
+
+**Ablehnungen.** Ein Aufruf, den der Guard ablehnt, hat nichts verändert, und
+jede Ablehnung nennt den erlaubten Weg: das Read-Tool für Dateien, `task_get`
+für Tickets, `decision_list` für das Entscheidungslog. Ein Worker nimmt diesen
+Weg, nennt die Ablehnung in seiner Evidenz und arbeitet weiter. Er stoppt
+nur, wenn es keinen erlaubten Weg gibt oder die abgelehnte Handlung etwas
+verändern sollte, was seine Rolle nicht darf.
 
 **git selbst.** Keine Rolle darf die git-Konfiguration ändern (`git config`,
 `git -c`) oder unter `.git/` schreiben, denn die git-Konfiguration bestimmt,
@@ -453,7 +467,8 @@ Was exakt ist und was nicht:
   Pfade werden einschließlich Symlinks aufgelöst und ohne Rücksicht auf
   Groß- und Kleinschreibung verglichen, sodass weder `.Incipit/Tasks` noch
   ein Link ins Ticket-Verzeichnis durchkommt.
-- Shell-Befehle werden per Textvergleich geprüft. Das stoppt direkte
+- Einfache lesende Befehle werden exakt geprüft, wie oben beschrieben.
+  Andere Shell-Befehle werden per Textvergleich geprüft. Das stoppt direkte
   Zugriffe auf geschützte Pfade und die Benutzung der `incipit`-CLI durch
   eine Rolle. Einen absichtlich verschleierten Befehl stoppt es nicht. Rollen
   mit Shell (Implementierer, Tester) werden deshalb durch ihre Briefs und

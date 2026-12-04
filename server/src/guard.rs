@@ -102,30 +102,58 @@ fn shell_words(command: &str) -> Result<Vec<String>, String> {
     Ok(words)
 }
 
-/// Accept exactly one read-only git command, nothing else. Unlike the text
-/// match for the other roles this is exact: a command without shell
-/// operators is one program with its arguments, and the program is git.
-pub fn read_only_git(command: &str) -> Result<(), String> {
+/// Programs that only read, besides git. With no shell operators in the
+/// command they cannot write, whatever path they name.
+const READ_ONLY_PROGRAMS: [&str; 11] = [
+    "cat", "head", "tail", "grep", "wc", "ls", "stat", "diff", "shasum", "sha256sum", "find",
+];
+
+/// Options that turn one of those programs into something that writes, runs
+/// another program or never ends.
+fn forbidden_option(program: &str, word: &str) -> bool {
+    match program {
+        "find" => matches!(
+            word,
+            "-delete" | "-exec" | "-execdir" | "-ok" | "-okdir" | "-fprint" | "-fprint0" | "-fprintf" | "-fls"
+        ),
+        "tail" => word == "-f" || word == "-F" || word.starts_with("--follow") || (word.starts_with('-') && !word.starts_with("--") && word.contains('f')),
+        _ => false,
+    }
+}
+
+/// The ways to read that need no shell, named in every denial.
+pub const READ_HINT: &str = "To read, use one read-only command without pipes, redirections or chaining (cat, head, tail, grep, wc, ls, stat, diff, shasum, sha256sum, find, or a read-only git command), or the Read, Grep and Glob tools, task_get for tickets and decision_list for the decision log";
+
+/// Accept exactly one read-only command and nothing else. Unlike the text
+/// match used for writes this is exact: a command without shell operators
+/// is one program with its arguments, and the program only reads.
+pub fn read_only_command(command: &str) -> Result<(), String> {
     const OPERATORS: [char; 11] = ['\n', '\r', ';', '&', '|', '`', '$', '>', '<', '(', ')'];
     if let Some(c) = command.chars().find(|c| OPERATORS.contains(c) || *c == '\\') {
-        return Err(format!("no shell operators allowed (found {c:?}); run one git command per call"));
+        return Err(format!("shell operator {c:?} in the command; run one command per call"));
     }
     let words = shell_words(command)?;
-    match words.first().map(String::as_str) {
-        Some("git") => {}
-        _ => return Err("only read-only git commands are allowed".into()),
-    }
-    let sub = words.get(1).map(String::as_str).unwrap_or("");
-    if !READ_ONLY_GIT.contains(&sub) {
-        return Err(format!(
-            "'git {sub}' is not a read-only command here (allowed: git {})",
-            READ_ONLY_GIT.join(", git ")
-        ));
-    }
-    for word in &words[2..] {
-        if let Some(opt) = WRITING_GIT_OPTIONS.iter().find(|o| word == *o || word.starts_with(&format!("{o}=")) || (o.len() == 2 && word.starts_with(**o))) {
-            return Err(format!("the option {opt} writes a file or runs a program"));
+    let program = words.first().map(String::as_str).unwrap_or("");
+    if program == "git" {
+        let sub = words.get(1).map(String::as_str).unwrap_or("");
+        if !READ_ONLY_GIT.contains(&sub) {
+            return Err(format!(
+                "'git {sub}' is not a read-only command (read-only: git {})",
+                READ_ONLY_GIT.join(", git ")
+            ));
         }
+        for word in &words[2..] {
+            if let Some(opt) = WRITING_GIT_OPTIONS.iter().find(|o| word == *o || word.starts_with(&format!("{o}=")) || (o.len() == 2 && word.starts_with(**o))) {
+                return Err(format!("the option {opt} writes a file or runs a program"));
+            }
+        }
+        return Ok(());
+    }
+    if !READ_ONLY_PROGRAMS.contains(&program) {
+        return Err(format!("'{program}' is not a read-only command"));
+    }
+    if let Some(word) = words[1..].iter().find(|w| forbidden_option(program, w)) {
+        return Err(format!("the option {word} of {program} writes, runs a program or does not end"));
     }
     Ok(())
 }
@@ -221,28 +249,36 @@ fn check_write(root: &Path, cwd: &Path, file: &str, role: &Option<String>) -> De
 }
 
 fn check_bash(command: &str, role: &Option<String>) -> Decision {
+    let read_only = read_only_command(command);
     if let Some(r) = role {
         if READ_ONLY_ROLES.contains(&r.as_str()) {
-            return match read_only_git(command) {
+            return match read_only {
                 Ok(()) => Decision::Allow,
-                Err(e) => deny(format!("The {r} role has a read-only git shell: {e}.")),
+                Err(e) => deny(format!("The {r} role has a read-only shell: {e}. {READ_HINT}.")),
             };
         }
+        if r == "lead" {
+            return deny("The lead runs no shell commands. Read with the Read, Grep and Glob tools, task_get and decision_list; hand work to a worker.");
+        }
+    }
+    // Reading never changes anything, so it is fine whatever path it names.
+    if read_only.is_ok() {
+        return Decision::Allow;
     }
     let cmd = command.to_lowercase();
     if let Some(path) = SERVER_ONLY.iter().find(|p| cmd.contains(**p)) {
-        return deny(format!("Shell access to {path} is blocked. Use the task_* tools."));
+        return deny(format!(
+            "This command names {path}, which only the ticket server writes, and is not a plain read. Change tickets with the task_* tools. {READ_HINT}."
+        ));
     }
-    let role = match role {
-        Some(r) => r,
-        None => return Decision::Allow,
-    };
-    if role == "lead" {
-        return deny("The lead runs no shell commands. Hand the work to a worker.");
+    if role.is_none() {
+        return Decision::Allow; // owner session
     }
     for path in TEAM_CONFIG_IN_SHELL {
         if cmd.contains(path) {
-            return deny(format!("Shell access to '{path}' is owner-only."));
+            return deny(format!(
+                "This command names '{path}', which only the owner changes, and is not a plain read. {READ_HINT}."
+            ));
         }
     }
     // git configuration decides which programs git runs (hooks, pagers,
@@ -337,10 +373,10 @@ pub fn run(root: &Path) {
 
 #[cfg(test)]
 mod tests {
-    use super::read_only_git;
+    use super::read_only_command as read_only_git;
 
     #[test]
-    fn read_only_git_accepts_plain_reads() {
+    fn read_only_commands_are_accepted() {
         for ok in [
             "git log --oneline -- src/",
             "git show 4bd3c2c:src/main.c",
@@ -348,13 +384,21 @@ mod tests {
             "git log --format='%h %s' --grep=T-0014",
             "git ls-files references/",
             "git blame -L 10,20 src/zstr.c",
+            "cat .incipit/decisions.json",
+            "grep -n D-0270 .incipit/decisions.json",
+            "head -40 .incipit/tasks/T-0014.json",
+            "tail -n 20 build/runs/ac09/result.txt",
+            "sha256sum .incipit/evidence/T-0014-test.md",
+            "find src -name '*.c'",
+            "ls -la .claude/agents",
+            "diff tests/a.txt tests/b.txt",
         ] {
             assert!(read_only_git(ok).is_ok(), "{ok}");
         }
     }
 
     #[test]
-    fn read_only_git_refuses_everything_else() {
+    fn everything_else_is_refused() {
         for bad in [
             "git status",
             "git commit -am x",
@@ -372,7 +416,16 @@ mod tests {
             "git diff --ext-diff",
             "git grep -Ovim foo",
             "GIT_PAGER=sh git log",
-            "ls src",
+            "cat x > y",
+            "grep foo .incipit/decisions.json | sh",
+            "find . -delete",
+            "find . -exec rm {} ;",
+            "tail -f log.txt",
+            "tail -nf 5 log.txt",
+            "sed -i s/a/b/ .incipit/tasks/T-0001.json",
+            "rm .incipit/tasks/T-0001.json",
+            "/bin/cat x",
+            "python3 -c 'open(1)'",
             "git log 'unbalanced",
         ] {
             assert!(read_only_git(bad).is_err(), "{bad}");

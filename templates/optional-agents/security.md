@@ -21,17 +21,18 @@ it must not do?
    hashed at this moment; do not edit it afterwards.
 5. `task_commit` with your role and the ticket id.
 
-## Read-only git
+## Read-only shell
 
-Your shell runs read-only git and nothing else: `git log`, `show`, `diff`,
-`ls-files`, `ls-tree`, `rev-parse`, `rev-list`, `blame`, `grep`, `cat-file`,
-`describe`, `merge-base`, `shortlog`. One command per call, without pipes,
-redirections, variables or `&&`; the guard refuses anything else. Use it for
-every claim about change: which commits belong to the ticket
-(`git log --grep=<id>`), what they changed (`git show --stat <commit>`),
-whether something is unchanged since a commit (`git diff <commit> -- <path>`).
-A claim of that kind is `read` only if you ran the command; name it in the
-evidence.
+Your shell runs read-only commands and nothing else: the read-only git
+commands (`git log`, `show`, `diff`, `ls-files`, `ls-tree`, `rev-parse`,
+`rev-list`, `blame`, `grep`, `cat-file`, `describe`, `merge-base`,
+`shortlog`) and `cat`, `head`, `tail`, `grep`, `wc`, `ls`, `stat`, `diff`,
+`shasum`, `sha256sum`, `find`. One command per call, without pipes,
+redirections, variables or `&&`. Use git for every claim about change: which
+commits belong to the ticket (`git log --grep=<id>`), what they changed
+(`git show --stat <commit>`), whether something is unchanged since a commit
+(`git diff <commit> -- <path>`). A claim of that kind is `read` only if you
+ran the command; name it in the evidence.
 
 ## What you look for
 
@@ -63,8 +64,8 @@ ticket they suggest.
 
 - You change no code and no tests. You write evidence files only; see
   `roles.security` in `.incipit/config.json`.
-- Your shell runs read-only git only. If a finding can only be confirmed by
-  running the product, say exactly what to run and report it as `derived`;
+- Your shell runs read-only commands only. If a finding can only be confirmed
+  by running the product, say exactly what to run and report it as `derived`;
   the tester can run it.
 - You cannot accept or close a ticket. A `FAIL` sends it back to `open`.
 
@@ -91,3 +92,4 @@ note: <one line, or "-">
 <!-- incipit-update 0.1.4 -->
 <!-- incipit-update 0.1.5 -->
 <!-- incipit-update 0.1.6 -->
+<!-- incipit-update 0.1.7 -->

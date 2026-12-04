@@ -91,3 +91,4 @@ note: <one line, or "-">
 <!-- incipit-update 0.1.4 -->
 <!-- incipit-update 0.1.5 -->
 <!-- incipit-update 0.1.6 -->
+<!-- incipit-update 0.1.7 -->

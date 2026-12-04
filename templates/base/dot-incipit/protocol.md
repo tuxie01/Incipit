@@ -86,10 +86,25 @@ beyond the five core ones.
 ## Shells
 
 Implementer and tester have a shell, but cannot change the git index,
-branches or history; they commit through `task_commit`. Auditor, security and researcher have a
-read-only git shell: the guard lets through one read-only git command per
-call and nothing else. The lead has no shell. No role may change git
-configuration or write below `.git/`.
+branches or history; they commit through `task_commit`. Auditor, security
+and researcher have a read-only shell: one read-only command per call
+(`cat`, `head`, `tail`, `grep`, `wc`, `ls`, `stat`, `diff`, `shasum`,
+`sha256sum`, `find` without its writing options, and the read-only git
+commands), no pipes, redirections or chaining. The lead has no shell. No
+role may change git configuration or write below `.git/`.
+
+Reading is never refused. A plain read-only command (one program from that
+list, no shell operators) is allowed for every role with a shell, whatever
+path it names, including `.incipit/` and `.claude/`. Every file can also be
+read with the Read, Grep and Glob tools.
+
+## Refusals
+
+A tool call the guard refuses changed nothing; it is not a reason to stop.
+The worker does not try the same again, in the shell or another way. It
+takes the way the refusal names, mentions the refusal in its report or
+evidence, and carries on. It stops only if no allowed way remains, or if the
+refused action was meant to change something its role must not change.
 
 ## Decision log
 

@@ -369,11 +369,53 @@ fn update_note(version: &str, role: &str) -> Option<&'static str> {
   your role and one line; that commits all tickets of the round together
   with your documents.
 ",
+        ("0.1.7", "lead") => "- A refusal by the guard is not a reason to stop a worker. The worker takes
+  the way the refusal names, mentions the refusal in its evidence and
+  carries on; it stops only if no allowed way remains or if the refused
+  action was meant to change something its role must not change. This
+  replaces any per-case exceptions you recorded for refusals.
+- Reading in the shell is now allowed for every role with a shell, whatever
+  path it names, as long as it is one plain read-only command.
+",
+        ("0.1.7", "implementer") | ("0.1.7", "tester") => "- A tool call the guard refuses changed nothing; it is not a reason to stop.
+  Do not try the same again, in the shell or another way. Take the way the
+  refusal names (the Read, Grep and Glob tools for files, `task_get` for
+  tickets, `decision_list` for the decision log), mention the refusal in your
+  report or evidence, and carry on. Stop only if no allowed way remains, or
+  if the refused action was meant to change something your role must not
+  change.
+- Reading in the shell is allowed whatever path it names, including
+  `.incipit/` and `.claude/`, as long as it is one plain read-only command:
+  `cat`, `head`, `tail`, `grep`, `wc`, `ls`, `stat`, `diff`, `shasum`,
+  `sha256sum`, `find` without its writing options, or a read-only git
+  command, with no pipes, redirections or chaining.
+",
+        ("0.1.7", "auditor") | ("0.1.7", "security") => "- A tool call the guard refuses changed nothing; it is not a reason to stop.
+  Do not try the same again, in the shell or another way. Take the way the
+  refusal names (the Read, Grep and Glob tools for files, `task_get` for
+  tickets, `decision_list` for the decision log), mention the refusal in your
+  report or evidence, and carry on. Stop only if no allowed way remains, or
+  if the refused action was meant to change something your role must not
+  change.
+- Your shell now runs read-only commands, not only git: `cat`, `head`,
+  `tail`, `grep`, `wc`, `ls`, `stat`, `diff`, `shasum`, `sha256sum`, `find`
+  without its writing options, and the read-only git commands. One command
+  per call, no pipes, redirections or chaining. Any path may be named,
+  including `.incipit/` and `.claude/`.
+",
+        ("0.1.7", "architect") | ("0.1.7", "researcher") => "- A tool call the guard refuses changed nothing; it is not a reason to stop.
+  Do not try the same again, in the shell or another way. Take the way the
+  refusal names (the Read, Grep and Glob tools for files, `task_get` for
+  tickets, `decision_list` for the decision log), mention the refusal in your
+  report or evidence, and carry on. Stop only if no allowed way remains, or
+  if the refused action was meant to change something your role must not
+  change.
+",
         _ => return None,
     })
 }
 
-const VERSIONS: [&str; 5] = ["0.1.2", "0.1.3", "0.1.4", "0.1.5", "0.1.6"];
+const VERSIONS: [&str; 6] = ["0.1.2", "0.1.3", "0.1.4", "0.1.5", "0.1.6", "0.1.7"];
 
 fn tools_line(text: &str) -> Option<&str> {
     // Frontmatter only: stop at the closing delimiter.
